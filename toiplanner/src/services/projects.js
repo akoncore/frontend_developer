@@ -1,12 +1,21 @@
 import { PERMS, ROLE_DEFAULTS, can } from '../domain/permissions.js';
 import { STAGES } from '../domain/booking.js';
 import { toTenge } from '../domain/money.js';
+import { withTimeout } from '../domain/async.js';
 
 const DENIED = () => new Error('denied');
 
 export function projectService(db) {
+  const pendingProjects = new Map();
   async function load(pid, user, perm = 'view') {
-    const project = await db.get(`projects/${pid}`);
+    const key = JSON.stringify([pid, user.uid]);
+    if (!pendingProjects.has(key)) {
+      const request = withTimeout(() => db.get(`projects/${pid}`)).finally(() =>
+        pendingProjects.delete(key),
+      );
+      pendingProjects.set(key, request);
+    }
+    const project = await pendingProjects.get(key);
     if (!project || !can(project, user.uid, perm)) throw DENIED();
     return project;
   }
@@ -32,6 +41,17 @@ export function projectService(db) {
     load,
     log,
     list: (user) => db.list('projects', [['memberIds', 'array-contains', user.uid]]),
+    async summary(project, user) {
+      // The dashboard already loaded this project; do not fetch it again per collection.
+      if (!can(project, user.uid, 'view')) throw DENIED();
+      const path = `projects/${project.id}`;
+      const [guestList, tasks, expenses] = await Promise.all([
+        db.list(`${path}/guests`),
+        db.list(`${path}/tasks`),
+        can(project, user.uid, 'budget.view') ? db.list(`${path}/expenses`) : [],
+      ]);
+      return { guestList, tasks, expenses };
+    },
     async create(user, data) {
       const { budget, ...info } = data;
       const id = db.newId();

@@ -9,6 +9,7 @@ import { formatTenge } from '../domain/money.js';
 import { formatDate } from '../domain/validation.js';
 import { useAction } from '../hooks/useAction.js';
 import { useDashboard } from '../hooks/useDashboard.js';
+import { useAsync } from '../hooks/useAsync.js';
 import { projects } from '../services/app.js';
 
 function Breakdown({ title, rows, total }) {
@@ -30,7 +31,8 @@ function Breakdown({ title, rows, total }) {
 export default function Dashboard() {
   const { t } = useI18n();
   const { user } = useAuth();
-  const state = useDashboard();
+  const state = useAsync(() => projects.list(user), [user.uid]);
+  const details = useDashboard(state.data || []);
   const [params, setParams] = useSearchParams();
   const filter = params.get('project') || '';
   const [creating, setCreating] = useState(false);
@@ -39,14 +41,18 @@ export default function Dashboard() {
     () => (state.data || []).filter((p) => !filter || p.id === filter),
     [state.data, filter],
   );
+  const detailedList = useMemo(
+    () => (details.data || []).filter((p) => !filter || p.id === filter),
+    [details.data, filter],
+  );
   const all = useMemo(
     () => ({
-      guests: list.flatMap((p) => p.guestList),
-      tasks: list.flatMap((p) => p.tasks),
-      orders: list.flatMap((p) => p.bookings),
-      spent: list.flatMap((p) => p.expenses),
+      guests: detailedList.flatMap((p) => p.guestList),
+      tasks: detailedList.flatMap((p) => p.tasks),
+      orders: detailedList.flatMap((p) => p.bookings),
+      spent: detailedList.flatMap((p) => p.expenses),
     }),
-    [list],
+    [detailedList],
   );
   const first = list[0];
   const create = async (v) => {
@@ -73,42 +79,6 @@ export default function Dashboard() {
                 onChange={(e) => setParams(e.target.value ? { project: e.target.value } : {})}
                 options={[['', t('all')], ...data.map((p) => [p.id, p.title])]}
               />
-              <div className="grid stats">
-                <Stat label={t('projects')} value={list.length} />
-                <Stat
-                  label={`${t('guestList')} · ${t('confirmed')}`}
-                  value={all.guests.filter((g) => g.rsvp === 'yes').length}
-                />
-                <Stat label={t('progress')} value={`${progress(all.tasks)}%`} />
-                <Stat
-                  label={`${t('bookings')} · ${t('confirmed')}`}
-                  value={all.orders.filter((b) => b.status === 'confirmed').length}
-                />
-                <Stat
-                  label={`${t('budget')} · ${t('agreed')}`}
-                  value={formatTenge(all.spent.reduce((s, x) => s + x.agreed, 0))}
-                />
-              </div>
-              <div className="grid">
-                <Breakdown
-                  title={t('byRsvp')}
-                  total={all.guests.length}
-                  rows={['yes', 'wait', 'no'].map((k) => [
-                    t(`rsvp.${k}`),
-                    all.guests.filter((g) => g.rsvp === k).length,
-                    first && `/projects/${first.id}/guests?rsvp=${k}`,
-                  ])}
-                />
-                <Breakdown
-                  title={t('byTask')}
-                  total={all.tasks.length}
-                  rows={TASK_STATUSES.map((k) => [
-                    t(`task.${k}`),
-                    all.tasks.filter((x) => x.status === k).length,
-                    first && `/projects/${first.id}/tasks?status=${k}`,
-                  ])}
-                />
-              </div>
               <h2>{t('projects')}</h2>
               <div className="grid">
                 {list.map((p) => (
@@ -117,7 +87,7 @@ export default function Dashboard() {
                     <p>
                       {formatDate(p.date)} · {p.city}
                     </p>
-                    {p.bookings.map((b) => (
+                    {(detailedList.find((item) => item.id === p.id)?.bookings || []).map((b) => (
                       <Badge key={b.id}>
                         {b.restaurantName}: {t(`b.${bookingStatus(b)}`)}
                       </Badge>
@@ -125,6 +95,48 @@ export default function Dashboard() {
                   </Link>
                 ))}
               </div>
+              <Async state={details}>
+                {() => (
+                  <>
+                    <div className="grid stats">
+                      <Stat label={t('projects')} value={list.length} />
+                      <Stat
+                        label={`${t('guestList')} · ${t('confirmed')}`}
+                        value={all.guests.filter((g) => g.rsvp === 'yes').length}
+                      />
+                      <Stat label={t('progress')} value={`${progress(all.tasks)}%`} />
+                      <Stat
+                        label={`${t('bookings')} · ${t('confirmed')}`}
+                        value={all.orders.filter((b) => b.status === 'confirmed').length}
+                      />
+                      <Stat
+                        label={`${t('budget')} · ${t('agreed')}`}
+                        value={formatTenge(all.spent.reduce((s, x) => s + x.agreed, 0))}
+                      />
+                    </div>
+                    <div className="grid">
+                      <Breakdown
+                        title={t('byRsvp')}
+                        total={all.guests.length}
+                        rows={['yes', 'wait', 'no'].map((k) => [
+                          t(`rsvp.${k}`),
+                          all.guests.filter((g) => g.rsvp === k).length,
+                          first && `/projects/${first.id}/guests?rsvp=${k}`,
+                        ])}
+                      />
+                      <Breakdown
+                        title={t('byTask')}
+                        total={all.tasks.length}
+                        rows={TASK_STATUSES.map((k) => [
+                          t(`task.${k}`),
+                          all.tasks.filter((x) => x.status === k).length,
+                          first && `/projects/${first.id}/tasks?status=${k}`,
+                        ])}
+                      />
+                    </div>
+                  </>
+                )}
+              </Async>
             </>
           )
         }

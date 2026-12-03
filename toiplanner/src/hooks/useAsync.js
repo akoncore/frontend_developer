@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
+import { withTimeout } from '../domain/async.js';
 // Ескірген жауап жаңасын баспайды: әр сұраудың өз AbortController-і бар.
 export function useAsync(fn, deps) {
   const [state, setState] = useState({ data: null, error: null, loading: true, key: null });
@@ -7,7 +8,7 @@ export function useAsync(fn, deps) {
   useEffect(() => {
     const ctrl = new AbortController();
     setState((s) => ({ data: s.key === key ? s.data : null, error: null, loading: true, key }));
-    Promise.resolve(fn(ctrl.signal)).then(
+    withTimeout(() => fn(ctrl.signal)).then(
       (data) => {
         if (!ctrl.signal.aborted) setState({ data, error: null, loading: false, key });
       },
