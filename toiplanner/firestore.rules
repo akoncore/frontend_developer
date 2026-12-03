@@ -1,0 +1,159 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{db}/documents {
+    function signedIn() { return request.auth != null; }
+    function uid() { return request.auth.uid; }
+    function now() { return request.time.toMillis(); }
+    function project(pid) { return get(/databases/$(db)/documents/projects/$(pid)).data; }
+    function isOwner(pid) { return signedIn() && project(pid).ownerId == uid(); }
+    function member(pid) { return signedIn() && uid() in project(pid).memberIds; }
+    function can(pid, perm) { return isOwner(pid) || (member(pid) && perm in project(pid).members[uid()].perms); }
+    function isStaff(rid) {
+      return signedIn() && exists(/databases/$(db)/documents/staff/$(uid()))
+        && rid in get(/databases/$(db)/documents/staff/$(uid())).data.restaurantIds;
+    }
+    function changed() { return request.resource.data.diff(resource.data).affectedKeys(); }
+
+    match /users/{id} { allow read, write: if signedIn() && uid() == id; }
+    // Қызметкер рөлін тек Firebase консолінен (әкімші) тағайындайды.
+    match /staff/{id} { allow read: if signedIn() && uid() == id; allow write: if false; }
+
+    match /projects/{pid} {
+      allow read: if signedIn() && uid() in resource.data.memberIds;
+      allow create: if signedIn() && request.resource.data.ownerId == uid()
+        && request.resource.data.memberIds == [uid()] && request.resource.data.members.size() == 0;
+      allow delete: if signedIn() && resource.data.ownerId == uid();
+      allow update: if signedIn() && request.resource.data.ownerId == resource.data.ownerId
+        && (resource.data.ownerId == uid() || accepting(pid));
+
+      function accepting(pid) {
+        let token = request.resource.data.lastInvite;
+        let inv = get(/databases/$(db)/documents/invites/$(token)).data;
+        return inv.projectId == pid && inv.status == 'sent' && inv.expiresAt > now()
+          && getAfter(/databases/$(db)/documents/invites/$(token)).data.status == 'accepted'
+          && changed().hasOnly(['memberIds', 'members', 'lastInvite'])
+          && request.resource.data.memberIds.toSet() == resource.data.memberIds.toSet().union([uid()].toSet())
+          && request.resource.data.members.diff(resource.data.members).affectedKeys().hasOnly([uid()])
+          && request.resource.data.members[uid()].perms == inv.perms
+          && request.resource.data.members[uid()].role == inv.role;
+      }
+
+      match /private/finance {
+        allow read: if can(pid, 'budget.view');
+        allow write: if isOwner(pid);
+      }
+      match /guests/{id} {
+        allow read: if member(pid);
+        allow create, delete: if can(pid, 'guests.edit');
+        allow update: if can(pid, 'guests.edit') || (can(pid, 'tables.edit') && changed().hasOnly(['tableId']));
+      }
+      match /tables/{id} {
+        allow read: if member(pid);
+        allow write: if can(pid, 'tables.edit');
+      }
+      match /tasks/{id} {
+        allow read: if member(pid);
+        allow create, delete: if can(pid, 'tasks.manage');
+        allow update: if can(pid, 'tasks.manage') || (member(pid) && resource.data.assignee == uid() && changed().hasOnly(['status']));
+      }
+      match /expenses/{id} {
+        allow read: if can(pid, 'budget.view');
+        allow create: if can(pid, 'budget.add') && (isOwner(pid) || (request.resource.data.agreed == 0 && request.resource.data.paid == 0));
+        allow update, delete: if isOwner(pid);
+      }
+      match /activity/{id} {
+        allow read: if member(pid) && (resource.data.financial == false || can(pid, 'budget.view'));
+        allow create: if member(pid) && request.resource.data.by == uid();
+      }
+    }
+
+    match /invites/{token} {
+      allow get: if signedIn();
+      allow list: if signedIn() && resource.data.ownerId == uid();
+      allow create: if isOwner(request.resource.data.projectId) && request.resource.data.ownerId == uid()
+        && request.resource.data.status == 'sent' && request.resource.data.expiresAt <= now() + 691200000;
+      allow update: if signedIn() && (
+        (resource.data.ownerId == uid() && changed().hasOnly(['status']) && request.resource.data.status == 'revoked')
+        || (resource.data.status == 'sent' && resource.data.expiresAt > now() && request.resource.data.status == 'accepted'
+            && request.resource.data.acceptedBy == uid() && changed().hasOnly(['status', 'acceptedBy'])));
+    }
+
+    // Слот құжатында жеке дерек жоқ. Идентификатор бірегей болғандықтан қос брондау мүмкін емес.
+    match /slots/{key} {
+      function mine() {
+        let b = getAfter(/databases/$(db)/documents/bookings/$(request.resource.data.bookingId)).data;
+        return b.ownerId == uid() && b.slotKey == key && b.restaurantId == request.resource.data.restaurantId;
+      }
+      function freshHold() {
+        return signedIn() && request.resource.data.status == 'held' && request.resource.data.holdUntil <= now() + 262800000 && mine();
+      }
+      allow read: if true;
+      allow create: if freshHold() && key.matches(request.resource.data.restaurantId + '_.*');
+      allow update: if (resource.data.status == 'held' && resource.data.holdUntil < now() && freshHold())
+        || (isStaff(resource.data.restaurantId) && request.resource.data.bookingId == resource.data.bookingId)
+        || (request.resource.data.bookingId == resource.data.bookingId && mine()
+            && get(/databases/$(db)/documents/bookings/$(resource.data.bookingId)).data.status == 'changes');
+      allow delete: if isStaff(resource.data.restaurantId)
+        || (signedIn() && get(/databases/$(db)/documents/bookings/$(resource.data.bookingId)).data.ownerId == uid());
+    }
+
+    match /bookings/{bid} {
+      function b() { return get(/databases/$(db)/documents/bookings/$(bid)).data; }
+      function staff() { return isStaff(b().restaurantId); }
+      function client() { return signedIn() && b().ownerId == uid(); }
+      function allowed(perm) { return can(b().projectId, perm); }
+
+      allow read: if signedIn() && (isStaff(resource.data.restaurantId) || member(resource.data.projectId));
+      allow create: if isOwner(request.resource.data.projectId) && request.resource.data.ownerId == uid()
+        && request.resource.data.status == 'sent';
+      allow update: if (isStaff(resource.data.restaurantId) && changed().hasOnly(['status', 'hallReady'])
+          && !(resource.data.status == 'changes' && request.resource.data.status == 'confirmed'))
+        || (signedIn() && resource.data.ownerId == uid() && changed().hasOnly(['status'])
+          && (request.resource.data.status == 'cancelled'
+              || (resource.data.status == 'changes' && request.resource.data.status == 'confirmed' && resource.data.holdUntil > now())));
+
+      match /private/terms {
+        allow read: if staff() || allowed('budget.view') || allowed('report.view');
+        allow create: if client();
+        allow update: if (staff() && changed().hasOnly(['proposal']))
+          || (client() && b().status == 'changes' && changed().hasOnly(['pricePerGuest', 'total'])
+              && request.resource.data.pricePerGuest == resource.data.proposal.pricePerGuest);
+      }
+      match /extras/{id} {
+        allow read: if staff() || allowed('budget.view') || allowed('report.view');
+        allow create: if staff() && request.resource.data.status == 'requested';
+        allow update: if allowed('extras.approve') && resource.data.status == 'requested'
+          && changed().hasOnly(['status', 'approvedBy', 'approvedByName', 'approvedAt']) && request.resource.data.approvedBy == uid();
+      }
+      match /claims/{id} {
+        allow read: if staff() || allowed('budget.view') || allowed('report.view');
+        allow create: if staff() && request.resource.data.status == 'sent';
+        allow update: if changed().hasOnly(['status']) && (
+          (staff() && request.resource.data.status in ['fixed', 'removed'])
+          || (client() && request.resource.data.status in ['accepted', 'disputed']));
+      }
+      match /reports/{rid} {
+        allow read: if staff() || (allowed('report.view') && resource.data.visible == true);
+        allow create: if staff() && request.resource.data.status == 'draft' && request.resource.data.visible == false;
+        allow update: if (staff() && (
+            (resource.data.status == 'draft' && request.resource.data.status == 'sent' && changed().hasOnly(['status', 'visible', 'sentAt']))
+            || (resource.data.status == 'approved' && request.resource.data.status == 'closed' && changed().hasOnly(['status']))))
+          || (allowed('report.approve') && changed().hasOnly(['status', 'corrections', 'approvedBy', 'approvedAt'])
+            && ((resource.data.status in ['sent', 'correction'] && request.resource.data.status == 'correction')
+              || (resource.data.status == 'sent' && request.resource.data.status == 'approved')));
+      }
+      match /comments/{id} {
+        allow read: if staff() || allowed('report.view');
+        allow create: if allowed('report.comment') && request.resource.data.uid == uid();
+      }
+      match /payments/{id} {
+        allow read: if staff() || allowed('payments.view') || allowed('report.view') || allowed('payment.make');
+        // Бар құжатты қайта жазуға болмайды: қайталанған сұрау қосарланған төлем жасамайды.
+        allow create: if request.resource.data.status == 'pending' && request.resource.data.amount is int && request.resource.data.amount > 0
+          && ((request.resource.data.type == 'refund' && staff()) || (request.resource.data.type != 'refund' && allowed('payment.make')));
+        allow update: if staff() && resource.data.status == 'pending' && changed().hasOnly(['status'])
+          && request.resource.data.status in ['confirmed', 'rejected'];
+      }
+    }
+  }
+}
