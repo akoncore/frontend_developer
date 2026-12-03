@@ -8,8 +8,13 @@ export function useAsync(fn, deps) {
     const ctrl = new AbortController();
     setState((s) => ({ data: s.key === key ? s.data : null, error: null, loading: true, key }));
     Promise.resolve(fn(ctrl.signal)).then(
-      (data) => { if (!ctrl.signal.aborted) setState({ data, error: null, loading: false, key }); },
-      (error) => { if (!ctrl.signal.aborted) setState({ data: null, error, loading: false, key }); });
+      (data) => {
+        if (!ctrl.signal.aborted) setState({ data, error: null, loading: false, key });
+      },
+      (error) => {
+        if (!ctrl.signal.aborted) setState({ data: null, error, loading: false, key });
+      },
+    );
     return () => ctrl.abort();
   }, [key, tick]); // eslint-disable-line react-hooks/exhaustive-deps
   const reload = useCallback(() => setTick((t) => t + 1), []);

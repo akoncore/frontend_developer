@@ -1,15 +1,44 @@
 // Демо каталог: сервер (api/) мен тесттер ортақ қолданатын деректер және сұраныс логикасы.
 export const CITIES = {
-  'Алматы': ['Бостандық', 'Медеу', 'Алмалы', 'Әуезов'],
-  'Астана': ['Есіл', 'Алматы', 'Сарыарқа', 'Нұра'],
-  'Шымкент': ['Әл-Фараби', 'Абай', 'Тұран'],
-  'Қарағанды': ['Қазыбек би', 'Әлихан Бөкейхан'],
-  'Ақтөбе': ['Алматы', 'Астана'],
-  'Тараз': ['Орталық', 'Талас'],
+  Алматы: ['Бостандық', 'Медеу', 'Алмалы', 'Әуезов'],
+  Астана: ['Есіл', 'Алматы', 'Сарыарқа', 'Нұра'],
+  Шымкент: ['Әл-Фараби', 'Абай', 'Тұран'],
+  Қарағанды: ['Қазыбек би', 'Әлихан Бөкейхан'],
+  Ақтөбе: ['Алматы', 'Астана'],
+  Тараз: ['Орталық', 'Талас'],
 };
 export const CUISINES = ['kazakh', 'european', 'eastern', 'mixed'];
-export const EVENT_TYPES = ['wedding', 'uzatu', 'kudalyk', 'sundet', 'tusaukeser', 'jubilee', 'other'];
-const NAMES = ['Алтын Орда', 'Ақ Отау', 'Шаңырақ', 'Көктем', 'Думан', 'Сарай', 'Ақжелкен', 'Мереке', 'Томирис', 'Жібек Жолы', 'Наурыз', 'Қазына', 'Арай', 'Салтанат', 'Бәйтерек', 'Самал', 'Ақбота', 'Шуақ', 'Жетісу', 'Асыл'];
+export const EVENT_TYPES = [
+  'wedding',
+  'uzatu',
+  'kudalyk',
+  'sundet',
+  'tusaukeser',
+  'jubilee',
+  'other',
+];
+const NAMES = [
+  'Алтын Орда',
+  'Ақ Отау',
+  'Шаңырақ',
+  'Көктем',
+  'Думан',
+  'Сарай',
+  'Ақжелкен',
+  'Мереке',
+  'Томирис',
+  'Жібек Жолы',
+  'Наурыз',
+  'Қазына',
+  'Арай',
+  'Салтанат',
+  'Бәйтерек',
+  'Самал',
+  'Ақбота',
+  'Шуақ',
+  'Жетісу',
+  'Асыл',
+];
 const SERVICES = [
   { id: 'tamada', name: 'Тамада', price: 250000 },
   { id: 'photo', name: 'Фотограф', price: 150000 },
@@ -23,8 +52,17 @@ function build(i) {
   const city = cities[i % cities.length];
   const price = 12000 + ((i * 37) % 29) * 1000;
   const capacity = 80 + ((i * 53) % 43) * 10;
-  const halls = [{ id: 'h1', name: 'Үлкен зал', capacity, seatsPerTable: 10, fee: ((i * 7) % 5) * 50000 }];
-  if (i % 3 === 0) halls.push({ id: 'h2', name: 'Кіші зал', capacity: Math.round(capacity / 2), seatsPerTable: 8, fee: 40000 });
+  const halls = [
+    { id: 'h1', name: 'Үлкен зал', capacity, seatsPerTable: 10, fee: ((i * 7) % 5) * 50000 },
+  ];
+  if (i % 3 === 0)
+    halls.push({
+      id: 'h2',
+      name: 'Кіші зал',
+      capacity: Math.round(capacity / 2),
+      seatsPerTable: 8,
+      fee: 40000,
+    });
   const included = SERVICES.filter((_, k) => (i + k) % 6 === 0).map((s) => s.id);
   return {
     id: `r${i + 1}`,
@@ -67,34 +105,44 @@ export function queryRestaurants(params = {}) {
   const p = params;
   const num = (v) => (v === undefined || v === '' || Number.isNaN(Number(v)) ? null : Number(v));
   const q = (p.q || '').trim().toLowerCase();
-  const [min, max, guests, rating] = [num(p.minPrice), num(p.maxPrice), num(p.guests), num(p.rating)];
+  const [min, max, guests, rating] = [
+    num(p.minPrice),
+    num(p.maxPrice),
+    num(p.guests),
+    num(p.rating),
+  ];
   const maxTotal = num(p.maxTotal);
   const ids = p.ids ? String(p.ids).split(',') : null;
-  const found = RESTAURANTS.filter((r) =>
-    (!ids || ids.includes(r.id)) &&
-    (!q || `${r.name} ${r.city} ${r.district}`.toLowerCase().includes(q)) &&
-    (!p.city || r.city === p.city) &&
-    (!p.district || r.district === p.district) &&
-    (!p.cuisine || r.cuisine === p.cuisine) &&
-    (!p.eventType || r.eventTypes.includes(p.eventType)) &&
-    (min === null || r.pricePerGuest >= min) &&
-    (max === null || r.pricePerGuest <= max) &&
-    (guests === null || r.capacity >= guests) &&
-    (rating === null || r.rating >= rating) &&
-    (maxTotal === null || guests === null || r.pricePerGuest * guests <= maxTotal) &&
-    ['parking', 'stage', 'sound', 'accessible'].every((k) => p[k] !== '1' || r[k]) &&
-    (p.tamada !== '1' || r.included.includes('tamada')));
-  const cmp = {
-    price_asc: (a, b) => a.pricePerGuest - b.pricePerGuest,
-    price_desc: (a, b) => b.pricePerGuest - a.pricePerGuest,
-    rating: (a, b) => b.rating - a.rating,
-    capacity: (a, b) => b.capacity - a.capacity,
-  }[p.sort] || ((a, b) => b.rating - a.rating);
+  const found = RESTAURANTS.filter(
+    (r) =>
+      (!ids || ids.includes(r.id)) &&
+      (!q || `${r.name} ${r.city} ${r.district}`.toLowerCase().includes(q)) &&
+      (!p.city || r.city === p.city) &&
+      (!p.district || r.district === p.district) &&
+      (!p.cuisine || r.cuisine === p.cuisine) &&
+      (!p.eventType || r.eventTypes.includes(p.eventType)) &&
+      (min === null || r.pricePerGuest >= min) &&
+      (max === null || r.pricePerGuest <= max) &&
+      (guests === null || r.capacity >= guests) &&
+      (rating === null || r.rating >= rating) &&
+      (maxTotal === null || guests === null || r.pricePerGuest * guests <= maxTotal) &&
+      ['parking', 'stage', 'sound', 'accessible'].every((k) => p[k] !== '1' || r[k]) &&
+      (p.tamada !== '1' || r.included.includes('tamada')),
+  );
+  const cmp =
+    {
+      price_asc: (a, b) => a.pricePerGuest - b.pricePerGuest,
+      price_desc: (a, b) => b.pricePerGuest - a.pricePerGuest,
+      rating: (a, b) => b.rating - a.rating,
+      capacity: (a, b) => b.capacity - a.capacity,
+    }[p.sort] || ((a, b) => b.rating - a.rating);
   found.sort(cmp);
   const size = Math.min(Math.max(num(p.size) || 12, 1), 48);
   const pages = Math.max(Math.ceil(found.length / size), 1);
   const page = Math.min(Math.max(num(p.page) || 1, 1), pages);
-  const items = found.slice((page - 1) * size, page * size).map(({ menus, services, halls, ...card }) => card);
+  const items = found
+    .slice((page - 1) * size, page * size)
+    .map(({ menus, services, halls, ...card }) => card);
   return { items, total: found.length, page, pages, size };
 }
 

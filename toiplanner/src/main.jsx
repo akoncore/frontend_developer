@@ -11,5 +11,17 @@ import './styles/app.css';
 
 registerSW({ immediate: true });
 createRoot(document.getElementById('root')).render(
-  <StrictMode><BrowserRouter><I18nProvider><ToastProvider><AuthProvider><FavoritesProvider><App /></FavoritesProvider></AuthProvider></ToastProvider></I18nProvider></BrowserRouter></StrictMode>,
+  <StrictMode>
+    <BrowserRouter>
+      <I18nProvider>
+        <ToastProvider>
+          <AuthProvider>
+            <FavoritesProvider>
+              <App />
+            </FavoritesProvider>
+          </AuthProvider>
+        </ToastProvider>
+      </I18nProvider>
+    </BrowserRouter>
+  </StrictMode>,
 );

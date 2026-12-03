@@ -11,7 +11,39 @@ export default function Invite() {
   const { t } = useI18n();
   const { user } = useAuth();
   const navigate = useNavigate();
-  const state = useAsync(async () => { const i = await projects.getInvite(token); if (!i) throw new Error('invite_invalid'); return i; }, [token]);
+  const state = useAsync(async () => {
+    const i = await projects.getInvite(token);
+    if (!i) throw new Error('invite_invalid');
+    return i;
+  }, [token]);
   const [run, busy] = useAction();
-  return <Async state={state}>{(i) => <section className="card narrow"><h1>{t('joinTitle')}</h1><h2>{i.projectTitle}</h2><p>{t(`role.${i.role}`)}</p><div className="row">{i.perms.map((p) => <Badge key={p}>{t(`perm.${p}`)}</Badge>)}</div><Badge>{t(`invite.${inviteState(i)}`)}</Badge>{inviteState(i) === 'sent' && <button className="btn gold" disabled={busy} onClick={async () => { const pid = await run(() => projects.accept(token, user)); if (pid) navigate(`/projects/${pid}`); }}>{t('accept')}</button>}</section>}</Async>;
+  return (
+    <Async state={state}>
+      {(i) => (
+        <section className="card narrow">
+          <h1>{t('joinTitle')}</h1>
+          <h2>{i.projectTitle}</h2>
+          <p>{t(`role.${i.role}`)}</p>
+          <div className="row">
+            {i.perms.map((p) => (
+              <Badge key={p}>{t(`perm.${p}`)}</Badge>
+            ))}
+          </div>
+          <Badge>{t(`invite.${inviteState(i)}`)}</Badge>
+          {inviteState(i) === 'sent' && (
+            <button
+              className="btn gold"
+              disabled={busy}
+              onClick={async () => {
+                const pid = await run(() => projects.accept(token, user));
+                if (pid) navigate(`/projects/${pid}`);
+              }}
+            >
+              {t('accept')}
+            </button>
+          )}
+        </section>
+      )}
+    </Async>
+  );
 }

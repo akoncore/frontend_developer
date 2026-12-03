@@ -16,7 +16,10 @@ export default function GoogleSignIn({ busy, setBusy, onError }) {
     try {
       await loginWithGoogle();
     } catch (error) {
-      if (error.code !== 'auth/popup-closed-by-user' && error.code !== 'auth/cancelled-popup-request') {
+      if (
+        error.code !== 'auth/popup-closed-by-user' &&
+        error.code !== 'auth/cancelled-popup-request'
+      ) {
         onError(te(error.code || error.message));
       }
     } finally {
@@ -24,5 +27,9 @@ export default function GoogleSignIn({ busy, setBusy, onError }) {
       setBusy(false);
     }
   };
-  return <button type="button" className="btn ghost" disabled={busy} onClick={enter}>{t('googleSignIn')}</button>;
+  return (
+    <button type="button" className="btn ghost" disabled={busy} onClick={enter}>
+      {t('googleSignIn')}
+    </button>
+  );
 }

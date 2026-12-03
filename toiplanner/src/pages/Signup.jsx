@@ -14,22 +14,40 @@ export default function Signup() {
   if (user) return <Navigate to={from} replace />;
   const submit = async (e) => {
     const v = formValues(e);
-    const bad = { name: !v.name.trim() && te('required'), email: !isEmail(v.email) && te('email'), password: !isPassword(v.password) && te('password'), password2: v.password !== v.password2 && te('match') };
+    const bad = {
+      name: !v.name.trim() && te('required'),
+      email: !isEmail(v.email) && te('email'),
+      password: !isPassword(v.password) && te('password'),
+      password2: v.password !== v.password2 && te('match'),
+    };
     setErrors(bad);
     if (Object.values(bad).some(Boolean)) return;
     setBusy(true);
-    try { await signup(v.email, v.password, v.name.trim()); } catch (x) { setErrors({ form: te(x.code || x.message) }); } finally { setBusy(false); }
+    try {
+      await signup(v.email, v.password, v.name.trim());
+    } catch (x) {
+      setErrors({ form: te(x.code || x.message) });
+    } finally {
+      setBusy(false);
+    }
   };
   return (
-    <section className="card narrow"><h1>{t('signup')}</h1>
+    <section className="card narrow">
+      <h1>{t('signup')}</h1>
       <form onSubmit={submit} noValidate>
         <Input label={t('name')} name="name" error={errors.name} />
         <Input label={t('email')} name="email" type="email" error={errors.email} />
         <Input label={t('password')} name="password" type="password" error={errors.password} />
         <small className="muted">{t('passRule')}</small>
         <Input label={t('password2')} name="password2" type="password" error={errors.password2} />
-        {errors.form && <p className="error" role="alert">{errors.form}</p>}
-        <button className="btn" disabled={busy}>{t('signup')}</button>
+        {errors.form && (
+          <p className="error" role="alert">
+            {errors.form}
+          </p>
+        )}
+        <button className="btn" disabled={busy}>
+          {t('signup')}
+        </button>
       </form>
       <GoogleSignIn busy={busy} setBusy={setBusy} onError={(form) => setErrors({ form })} />
     </section>

@@ -8,7 +8,13 @@ export function useCollection(name) {
   const { pid, user } = useOutletContext();
   const state = useAsync(() => projects.items(pid, user, name), [pid, user.uid, name]);
   const [run, busy] = useAction(state.reload);
-  const save = useCallback((item) => run(() => projects.saveItem(pid, user, name, item)), [run, pid, user, name]);
-  const remove = useCallback((item) => run(() => projects.removeItem(pid, user, name, item)), [run, pid, user, name]);
+  const save = useCallback(
+    (item) => run(() => projects.saveItem(pid, user, name, item)),
+    [run, pid, user, name],
+  );
+  const remove = useCallback(
+    (item) => run(() => projects.removeItem(pid, user, name, item)),
+    [run, pid, user, name],
+  );
   return { state, items: state.data || [], save, remove, busy, run };
 }

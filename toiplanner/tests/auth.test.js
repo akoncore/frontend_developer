@@ -1,18 +1,29 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const sdk = vi.hoisted(() => ({
-  auth: {}, popup: vi.fn(), observe: vi.fn(), logout: vi.fn(), parameters: vi.fn(),
+  auth: {},
+  popup: vi.fn(),
+  observe: vi.fn(),
+  logout: vi.fn(),
+  parameters: vi.fn(),
 }));
 vi.mock('firebase/app', () => ({ initializeApp: vi.fn(() => ({})) }));
-vi.mock('firebase/firestore', () => ({ initializeFirestore: vi.fn(), persistentLocalCache: vi.fn() }));
+vi.mock('firebase/firestore', () => ({
+  initializeFirestore: vi.fn(),
+  persistentLocalCache: vi.fn(),
+}));
 vi.mock('../src/services/db/firebaseAdapter.js', () => ({ firebaseDb: vi.fn(() => ({})) }));
 vi.mock('firebase/auth', () => ({
   getAuth: () => sdk.auth,
-  GoogleAuthProvider: class { setCustomParameters = sdk.parameters; },
+  GoogleAuthProvider: class {
+    setCustomParameters = sdk.parameters;
+  },
   signInWithPopup: sdk.popup,
   onAuthStateChanged: sdk.observe,
   signOut: sdk.logout,
-  createUserWithEmailAndPassword: vi.fn(), signInWithEmailAndPassword: vi.fn(), updateProfile: vi.fn(),
+  createUserWithEmailAndPassword: vi.fn(),
+  signInWithEmailAndPassword: vi.fn(),
+  updateProfile: vi.fn(),
 }));
 
 beforeEach(() => {
@@ -24,9 +35,15 @@ afterEach(() => vi.unstubAllEnvs());
 
 describe('Firebase Google authentication', () => {
   it('maps Google identity to the existing app user without storing OAuth credentials', async () => {
-    sdk.popup.mockResolvedValue({ user: { uid: 'google-1', email: 'user@example.com', displayName: 'User' } });
+    sdk.popup.mockResolvedValue({
+      user: { uid: 'google-1', email: 'user@example.com', displayName: 'User' },
+    });
     const { auth } = await import('../src/services/backend.js');
-    await expect(auth.loginWithGoogle()).resolves.toEqual({ uid: 'google-1', email: 'user@example.com', name: 'User' });
+    await expect(auth.loginWithGoogle()).resolves.toEqual({
+      uid: 'google-1',
+      email: 'user@example.com',
+      name: 'User',
+    });
     expect(sdk.popup).toHaveBeenCalledWith(sdk.auth, expect.any(Object));
     expect(sdk.parameters).toHaveBeenCalledWith({ prompt: 'select_account' });
   });
@@ -46,7 +63,11 @@ describe('Firebase Google authentication', () => {
     const { auth } = await import('../src/services/backend.js');
     const listener = vi.fn();
     expect(auth.subscribe(listener)).toBe(cleanup);
-    expect(listener).toHaveBeenNthCalledWith(1, { uid: 'google-1', email: 'user@example.com', name: 'user@example.com' });
+    expect(listener).toHaveBeenNthCalledWith(1, {
+      uid: 'google-1',
+      email: 'user@example.com',
+      name: 'user@example.com',
+    });
     expect(listener).toHaveBeenNthCalledWith(2, null);
     await auth.logout();
     expect(sdk.logout).toHaveBeenCalledWith(sdk.auth);

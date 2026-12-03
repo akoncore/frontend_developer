@@ -22,8 +22,13 @@ export default defineConfig({
       registerType: 'autoUpdate',
       includeAssets: ['icon.svg', 'icon-192.png', 'icon-512.png'],
       manifest: {
-        name: 'ToiPlanner', short_name: 'ToiPlanner', lang: 'kk', display: 'standalone', start_url: '/',
-        theme_color: '#1f4d3a', background_color: '#faf7f0',
+        name: 'ToiPlanner',
+        short_name: 'ToiPlanner',
+        lang: 'kk',
+        display: 'standalone',
+        start_url: '/',
+        theme_color: '#1f4d3a',
+        background_color: '#faf7f0',
         icons: [
           { src: 'icon-192.png', sizes: '192x192', type: 'image/png' },
           { src: 'icon-512.png', sizes: '512x512', type: 'image/png', purpose: 'any maskable' },
@@ -32,11 +37,17 @@ export default defineConfig({
       workbox: {
         navigateFallback: '/index.html',
         navigateFallbackDenylist: [/^\/api\//],
-        runtimeCaching: [{
-          urlPattern: ({ url }) => url.pathname.startsWith('/api/'),
-          handler: 'NetworkFirst',
-          options: { cacheName: 'catalog-api', networkTimeoutSeconds: 4, expiration: { maxEntries: 80, maxAgeSeconds: 86400 } },
-        }],
+        runtimeCaching: [
+          {
+            urlPattern: ({ url }) => url.pathname.startsWith('/api/'),
+            handler: 'NetworkFirst',
+            options: {
+              cacheName: 'catalog-api',
+              networkTimeoutSeconds: 4,
+              expiration: { maxEntries: 80, maxAgeSeconds: 86400 },
+            },
+          },
+        ],
       },
     }),
   ],

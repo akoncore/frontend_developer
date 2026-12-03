@@ -10,28 +10,51 @@ export function FavoritesProvider({ children }) {
   const [compare, setCompare] = useState(() => prefs.get('compare', []));
   useEffect(() => {
     let live = true;
-    if (!user) { setFavorites(prefs.get('favorites', [])); return undefined; }
+    if (!user) {
+      setFavorites(prefs.get('favorites', []));
+      return undefined;
+    }
     (async () => {
       const p = await profiles.get(user.uid);
       const guest = prefs.get('favorites', []);
       const merged = [...new Set([...p.favorites, ...guest])];
-      if (guest.length) { await profiles.save(user.uid, { ...p, favorites: merged }); prefs.set('favorites', []); }
+      if (guest.length) {
+        await profiles.save(user.uid, { ...p, favorites: merged });
+        prefs.set('favorites', []);
+      }
       if (live) setFavorites(merged);
     })().catch(() => {});
-    return () => { live = false; };
+    return () => {
+      live = false;
+    };
   }, [user]);
-  const toggle = useCallback(async (id) => {
-    const next = favorites.includes(id) ? favorites.filter((x) => x !== id) : [...favorites, id];
-    setFavorites(next);
-    if (!user) return prefs.set('favorites', next);
-    try { await profiles.save(user.uid, { ...(await profiles.get(user.uid)), favorites: next }); } catch { setFavorites(favorites); }
-    return undefined;
-  }, [favorites, user]);
-  const toggleCompare = useCallback((id) => setCompare((c) => {
-    const next = c.includes(id) ? c.filter((x) => x !== id) : [...c, id].slice(-3);
-    prefs.set('compare', next); return next;
-  }), []);
-  const value = useMemo(() => ({ favorites, toggle, compare, toggleCompare }), [favorites, toggle, compare, toggleCompare]);
+  const toggle = useCallback(
+    async (id) => {
+      const next = favorites.includes(id) ? favorites.filter((x) => x !== id) : [...favorites, id];
+      setFavorites(next);
+      if (!user) return prefs.set('favorites', next);
+      try {
+        await profiles.save(user.uid, { ...(await profiles.get(user.uid)), favorites: next });
+      } catch {
+        setFavorites(favorites);
+      }
+      return undefined;
+    },
+    [favorites, user],
+  );
+  const toggleCompare = useCallback(
+    (id) =>
+      setCompare((c) => {
+        const next = c.includes(id) ? c.filter((x) => x !== id) : [...c, id].slice(-3);
+        prefs.set('compare', next);
+        return next;
+      }),
+    [],
+  );
+  const value = useMemo(
+    () => ({ favorites, toggle, compare, toggleCompare }),
+    [favorites, toggle, compare, toggleCompare],
+  );
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }
 export const useFavorites = () => useContext(Ctx);
