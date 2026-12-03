@@ -35,6 +35,10 @@ npm run build && npm run preview   # PWA тек build нұсқасында жұ�
 
 ## Firebase қосу (тапсыру үшін міндетті)
 
+`toiplanner-c48be` жобасында `(default)` Firestore базасы Сингапурда
+(`asia-southeast1`, Standard) бапталған. Қауіпсіздік ережелері орналастырылған.
+Төмендегі қадамдар басқа Firebase жобасына көшіргенде қажет.
+
 1. console.firebase.google.com → жаңа жоба → Authentication: Email/Password және Google → Firestore Database (production mode).
 2. Web app тіркеп, мәндерді `.env.local` файлына жазыңыз (үлгі: `.env.example`).
 3. Ережелерді орналастыру: `npx -y firebase-tools@latest deploy --only firestore:rules --project <id>`
@@ -131,5 +135,7 @@ Check that closing the popup allows another attempt and that email/password
 sign-in still works. `npm test` covers Google SDK integration, error propagation,
 session updates, logout, and demo behavior; it does not perform real Google OAuth.
 
-Authentication does not deploy Firestore rules or create a Firestore database.
-Complete the Firestore setup above before using saved projects and bookings.
+Firestore is provisioned separately from Authentication. The current project's
+default database is in Singapore (`asia-southeast1`) with the checked-in rules
+deployed. When switching Firebase projects, complete the Firestore setup above
+before using saved projects and bookings.
