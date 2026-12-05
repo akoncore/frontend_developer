@@ -13,9 +13,9 @@ npm run build && npm run preview   # PWA тек build нұсқасында жұ�
 Кіру бетінде «Демо деректерді жүктеу» → client@demo.kz / family@demo.kz / owner@demo.kz.
 
 ## Firebase қосу (тапсыру үшін міндетті)
-1. console.firebase.google.com → жаңа жоба → Authentication: Email/Password → Firestore Database (production mode).
+1. console.firebase.google.com → жаңа жоба → Authentication: Email/Password және Google → Firestore Database (production mode).
 2. Web app тіркеп, мәндерді `.env.local` файлына жазыңыз (үлгі: `.env.example`).
-3. Ережелерді орналастыру: `npx firebase-tools deploy --only firestore:rules --project <id>`
+3. Ережелерді орналастыру: `npx -y firebase-tools@latest deploy --only firestore:rules --project <id>`
    (немесе `firestore.rules` мәтінін консольдегі Rules бетіне қойып, Publish).
 4. Мейрамхана қызметкері: сол адам тіркелген соң консольде `staff/{оның UID}` құжатын жасаңыз:
    `restaurantIds` (array) = `["r1"]`. UID «Мейрамхана панелі» бетінде көрінеді.
@@ -65,3 +65,43 @@ Firebase Authentication → Settings → Authorized domains тізіміне Ver
 - Есеп жолдарының атаулары қазақша сақталады.
 - `firestore.rules` эмуляторда тексерілмеген: Firebase қосылған соң негізгі сценарийлерді қолмен өтіңіз.
 - Төлем интеграциясы және фискалдық чек жоқ.
+
+
+## Google Sign-In setup
+
+Use Node.js 24.12 or newer (required by the locked dependencies).
+
+The Firebase project is `toiplanner-c48be`. The web app is registered as
+`1:745287331051:web:f604f85ef70c595dbb62ae`. Copy `.env.example` to `.env.local`
+and fill in the web app configuration from Firebase Project settings. The local
+working copy has already been configured; `.env.local` is ignored by Git.
+
+Google and email/password providers are configured in `firebase.json`. To apply
+future provider changes, run:
+
+```bash
+npx -y firebase-tools@latest deploy --only auth --project toiplanner-c48be
+```
+
+Google Sign-In appears on both login and registration pages when Firebase is
+configured. It opens a Google account chooser, creates the Firebase user on first
+sign-in, and returns the user to the originally requested page. Firebase restores
+the session on refresh. The existing logout button signs the user out. Google
+Sign-In is hidden in demo mode. Closing the popup leaves the user on the form;
+blocked popups and network errors show a retryable message.
+
+For a deployed app, set all four `VITE_FIREBASE_*` values from `.env.local` in
+the hosting environment and rebuild. In Firebase Authentication > Settings >
+Authorized domains, add the deployed hostname (without protocol or port).
+`localhost` is configured for development. Browser Google Sign-In cannot work
+from a hostname that has not been authorized. Keep the Firebase default
+`authDomain`; it serves the OAuth popup handler.
+
+Manual verification: start `npm run dev`, sign in with Google, refresh a protected
+page, then sign out. Repeat from registration and from a protected-page link.
+Check that closing the popup allows another attempt and that email/password
+sign-in still works. `npm test` covers Google SDK integration, error propagation,
+session updates, logout, and demo behavior; it does not perform real Google OAuth.
+
+Authentication does not deploy Firestore rules or create a Firestore database.
+Complete the Firestore setup above before using saved projects and bookings.
