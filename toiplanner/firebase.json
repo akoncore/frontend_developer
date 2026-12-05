@@ -1,1 +1,16 @@
-{ "firestore": { "rules": "firestore.rules" } }
+{
+  "firestore": { "rules": "firestore.rules" },
+  "auth": {
+    "providers": {
+      "emailPassword": true,
+      "googleSignIn": {
+        "oAuthBrandDisplayName": "ToiPlanner",
+        "supportEmail": "akonabdresh@gmail.com",
+        "authorizedRedirectUris": [
+          "https://toiplanner-c48be.firebaseapp.com/__/auth/handler",
+          "http://localhost"
+        ]
+      }
+    }
+  }
+}

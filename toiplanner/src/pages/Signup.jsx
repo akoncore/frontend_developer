@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import GoogleSignIn from '../components/GoogleSignIn.jsx';
 import { Navigate, useLocation } from 'react-router-dom';
 import { Input, formValues } from '../components/ui.jsx';
 import { useAuth } from '../context/AuthContext.jsx';
@@ -30,6 +31,7 @@ export default function Signup() {
         {errors.form && <p className="error" role="alert">{errors.form}</p>}
         <button className="btn" disabled={busy}>{t('signup')}</button>
       </form>
+      <GoogleSignIn busy={busy} setBusy={setBusy} onError={(form) => setErrors({ form })} />
     </section>
   );
 }
